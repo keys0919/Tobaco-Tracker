@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>흡연 트래커</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      text-align: center;
+      padding: 30px;
+    }
+    button {
+      width: 80%;
+      height: 80px;
+      font-size: 20px;
+      margin: 10px;
+    }
+    #stats {
+      margin-top: 20px;
+      font-size: 16px;
+    }
+  </style>
+</head>
+<body>
+
+<h2>흡연 트래커</h2>
+
+<button onclick="logUrge()">🔥 피고 싶다</button>
+<button onclick="logSmoke()">🚬 피웠다</button>
+
+<div id="stats"></div>
+
+<script>
+let timer = null;
+
+function getData() {
+  return JSON.parse(localStorage.getItem('logs') || '[]');
+}
+
+function saveData(data) {
+  localStorage.setItem('logs', JSON.stringify(data));
+}
+
+function logUrge() {
+  const data = getData();
+  const now = new Date();
+
+  data.push({ type: 'urge', time: now.toISOString(), resolved: false });
+  saveData(data);
+
+  if (timer) clearTimeout(timer);
+
+  timer = setTimeout(() => {
+    const data = getData();
+    const lastUrge = [...data].reverse().find(d => d.type === 'urge' && !d.resolved);
+
+    if (lastUrge) {
+      lastUrge.resolved = true;
+      lastUrge.success = true;
+      lastUrge.delay = 600;
+      saveData(data);
+      renderStats();
+    }
+  }, 600000);
+
+  renderStats();
+}
+
+function logSmoke() {
+  const data = getData();
+  const now = new Date();
+
+  data.push({ type: 'smoke', time: now.toISOString() });
+
+  const lastUrge = [...data].reverse().find(d => d.type === 'urge' && !d.resolved);
+
+  if (lastUrge) {
+    const delay = (now - new Date(lastUrge.time)) / 1000;
+    lastUrge.resolved = true;
+    lastUrge.success = false;
+    lastUrge.delay = delay;
+  }
+
+  saveData(data);
+
+  if (timer) clearTimeout(timer);
+
+  renderStats();
+}
+
+function renderStats() {
+  const data = getData();
+  const urges = data.filter(d => d.type === 'urge' && d.resolved);
+
+  const success = urges.filter(d => d.success).length;
+  const fail = urges.filter(d => !d.success).length;
+  const avgDelay = urges.reduce((acc, d) => acc + d.delay, 0) / (urges.length || 1);
+
+  document.getElementById('stats').innerHTML =
+    `총 ${urges.length} | 성공 ${success} | 실패 ${fail} | 평균 ${Math.round(avgDelay)}초`;
+}
+
+renderStats();
+</script>
+
+</body>
+</html>
